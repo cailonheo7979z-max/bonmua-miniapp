@@ -87,20 +87,44 @@
     return;
   }
 
-  var sent = false;
-  function choose(p, btn) {
-    if (sent) return;
-    sent = true;
-    Array.prototype.forEach.call(document.querySelectorAll("button"), function (b) { b.disabled = true; });
-    btn.textContent = "Đang mở…";
-    if (tg) tg.openLink(p.u); else window.open(p.u, "_blank");
+  // Số giây phải chờ sau khi bấm xem (bot gửi trong dữ liệu, tối đa 60)
+  var wait = Math.min(60, Math.max(0, parseInt(data.w, 10) || 0));
+  if (wait) {
+    document.querySelector(".sub").textContent =
+      "Chọn 1 ưu đãi và xem trong " + wait + " giây. Lệnh rút sẽ được gửi ngay sau đó.";
+  }
+
+  var chosen = null, startedAt = 0, finished = false, timer = null;
+
+  // Tính theo đồng hồ thật: khi user quay lại từ trang sản phẩm vẫn đếm đúng
+  function tick() {
+    if (!chosen || finished) return;
+    var left = Math.ceil(wait - (Date.now() - startedAt) / 1000);
+    if (left > 0) {
+      chosen.btn.textContent = left + "s";
+      msg.className = "msg";
+      msg.textContent = "⏳ Đang mở khoá… còn " + left + " giây";
+      return;
+    }
+    finished = true;
+    clearInterval(timer);
+    chosen.btn.textContent = "✓";
     msg.className = "msg done";
     msg.textContent = "✅ Đã mở khoá! Đang gửi lệnh rút…";
-    setTimeout(function () {
-      var payload = JSON.stringify({ n: data.n, p: p.i });
-      if (tg) tg.sendData(payload);
-    }, 800);
+    var payload = JSON.stringify({ n: data.n, p: chosen.p.i });
+    setTimeout(function () { if (tg) tg.sendData(payload); }, 600);
   }
+
+  function choose(p, btn) {
+    if (chosen) return;
+    chosen = { p: p, btn: btn };
+    startedAt = Date.now();
+    Array.prototype.forEach.call(document.querySelectorAll("button"), function (b) { b.disabled = true; });
+    if (tg) tg.openLink(p.u); else window.open(p.u, "_blank");
+    timer = setInterval(tick, 250);
+    tick();
+  }
+  document.addEventListener("visibilitychange", tick);
 
   data.p.forEach(function (p) {
     if (!isHttps(p.u)) return;
