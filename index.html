@@ -59,9 +59,16 @@
   var msg = document.getElementById("msg");
   if (tg) { tg.ready(); tg.expand(); }
 
-  function decode(hash) {
+  // Bot gửi dữ liệu ở ?d= ; Telegram dùng phần # cho tham số riêng (tgWebAppData...)
+  function rawPayload() {
+    var q = new URLSearchParams(location.search).get("d");
+    if (q) return q;
+    return location.hash.replace(/^#/, "").split("&")[0];
+  }
+
+  function decode(raw) {
     try {
-      var s = hash.replace(/^#/, "").replace(/-/g, "+").replace(/_/g, "/");
+      var s = raw.replace(/-/g, "+").replace(/_/g, "/");
       while (s.length % 4) s += "=";
       var bin = atob(s);
       var bytes = new Uint8Array(bin.length);
@@ -74,7 +81,7 @@
 
   function isHttps(u) { return typeof u === "string" && u.indexOf("https://") === 0; }
 
-  var data = decode(location.hash);
+  var data = decode(rawPayload());
   if (!data) {
     msg.textContent = "Liên kết không hợp lệ hoặc đã hết hạn. Vui lòng quay lại bot và bấm 💰 Rút Tiền.";
     return;
